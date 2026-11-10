@@ -222,7 +222,7 @@ Do not run untrusted HTML. If you enable `allowScripts`, embedded scripts execut
 ## Notes
 
 Script execution is optional via `allowScripts`, but rendering is not a full browser engine and may differ from Chromium. Expect occasional layout or styling mismatches.
-If something doesn't render correctly, please open an issue and attach a minimal HTML example.
+If something doesn't render correctly, please open an issue and attach a minimal HTML example. Real invoice, receipt, and report templates are especially useful: they help prioritize fixes based on actual production layouts. Please include the expected result, actual result, package version, and relevant page-size/font options; remove sensitive data first.
 
 ## Smoke Test
 

@@ -1,25 +1,10 @@
-const tests = [
-  require('./smoke.test'),
-  require('./pagination.test'),
-  require('./links.test'),
-  require('./tables.test'),
-  require('./images.test'),
-  require('./images-edge.test'),
-  require('./layout.test'),
-  require('./layout-edge.test'),
-  require('./inline-layout.test'),
-  require('./box-model.test'),
-  require('./typography-metrics.test'),
-  require('./comparison-regressions.test'),
-  require('./css.test'),
-  require('./blockquote.test'),
-  require('./validation.test'),
-  require('./fonts.test'),
-  require('./elements.test'),
-  require('./svg.test'),
-  require('./emoji.test'),
-  require('./page-size.test'),
-];
+const fs = require('fs');
+const path = require('path');
+
+const tests = fs.readdirSync(__dirname)
+  .filter(file => file.endsWith('.test.js'))
+  .sort()
+  .map(file => require(path.join(__dirname, file)));
 
 async function main() {
   for (const t of tests) {
