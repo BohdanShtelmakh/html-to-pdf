@@ -446,8 +446,8 @@ const NON_INHERITED_STYLES = [
 ];
 function computeStylesForElement(el, rules, parentStyles = {}) {
   const styles = {};
-  for (const [key, val] of Object.entries(parentStyles)) {
-    if (key.startsWith('--')) styles[key] = val;
+  for (const key of Object.keys(parentStyles)) {
+    if (key.startsWith('--')) styles[key] = parentStyles[key];
   }
 
   const tagName = el.tagName.toLowerCase();
@@ -498,7 +498,7 @@ function computeStylesForElement(el, rules, parentStyles = {}) {
       }
     }
   }
-  for (const [prop, meta] of Object.entries(best)) styles[prop] = meta.value;
+  for (const prop of Object.keys(best)) styles[prop] = best[prop].value;
 
   const inline = parseInlineStyle(el.getAttribute && el.getAttribute('style'));
   inline.forEach((decl) => {
@@ -508,7 +508,8 @@ function computeStylesForElement(el, rules, parentStyles = {}) {
     });
   });
 
-  for (const [prop, val] of Object.entries(styles)) {
+  for (const prop of Object.keys(styles)) {
+    const val = styles[prop];
     if (val !== 'inherit') continue;
     const tagLower = (el.tagName || '').toLowerCase();
     const canInherit =
@@ -534,7 +535,8 @@ function computeStylesForElement(el, rules, parentStyles = {}) {
     styles['font-size'] = fontSizeValue;
   }
 
-  for (const [prop, value] of Object.entries(styles)) {
+  for (const prop of Object.keys(styles)) {
+    const value = styles[prop];
     if (typeof value !== 'string' || !value.includes('var(')) continue;
     styles[prop] = resolveCssVars(value, styles);
   }
@@ -577,20 +579,17 @@ function buildObjectTree(node, rules, parentStyles = {}) {
     const styles = computeStylesForElement(node, rules, parentStyles);
 
     const childObjs = [];
-    for (const child of node.childNodes) {
-      const c = buildObjectTree(child, rules, styles);
-      if (c) childObjs.push(c);
+    let lastElement;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      const childObj = buildObjectTree(child, rules, styles);
+      if (childObj) {
+        childObj._parentTag = tag;
+        childObj._isLastInParent = false;
+        if (childObj.type === 'element') lastElement = childObj;
+        childObjs.push(childObj);
+      }
     }
-    if (childObjs.length) {
-      let lastElementIndex = -1;
-      childObjs.forEach((child, index) => {
-        if (child.type === 'element') lastElementIndex = index;
-      });
-      childObjs.forEach((child, index) => {
-        child._parentTag = tag;
-        child._isLastInParent = child.type === 'element' && index === lastElementIndex;
-      });
-    }
+    if (lastElement) lastElement._isLastInParent = true;
 
     return {
       type: 'element',
@@ -650,19 +649,19 @@ async function parseHtmlToObject(
   const rootStyles = computeStylesForElement(root, rules, docRootStyles);
 
   const nodes = [];
-  for (const child of root.childNodes) {
+  for (let child = root.firstChild; child; child = child.nextSibling) {
     const obj = buildObjectTree(child, rules, rootStyles);
     if (obj) nodes.push(obj);
   }
   if (nodes.length) {
-    let lastElementIndex = -1;
-    nodes.forEach((node, index) => {
-      if (node.type === 'element') lastElementIndex = index;
-    });
-    nodes.forEach((node, index) => {
-      node._parentTag = root.tagName?.toLowerCase?.() || 'root';
-      node._isLastInParent = node.type === 'element' && index === lastElementIndex;
-    });
+    const parentTag = root.tagName?.toLowerCase?.() || 'root';
+    let lastElement;
+    for (const node of nodes) {
+      node._parentTag = parentTag;
+      node._isLastInParent = false;
+      if (node.type === 'element') lastElement = node;
+    }
+    if (lastElement) lastElement._isLastInParent = true;
   }
 
   return {
