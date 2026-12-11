@@ -100,7 +100,7 @@ function fitLastPageToContent(doc, layout) {
   page.dictionary.data.MediaBox = [0, page.height - used, page.width, page.height];
 }
 
-async function makePdf(json, options = {}) {
+async function makePdf(json, options = {}, onDocument) {
   const pageSize = resolvePageSize(options);
   const defaultBodyMargin = parsePxWithOptions('8px', 8);
   const bodyMargins = parseMarginBox(json?.styles, defaultBodyMargin);
@@ -131,7 +131,7 @@ async function makePdf(json, options = {}) {
     bottom: 0,
     left: 0,
   };
-  const buffers = [];
+  const buffers = onDocument ? null : [];
   const doc = new PDFDocument({
     autoFirstPage: true,
     size: pageSize.size,
@@ -143,9 +143,13 @@ async function makePdf(json, options = {}) {
       left: Math.max(minMargins.left, effectiveMargins.left ?? minMargins.left),
     },
   });
-  doc.on('data', (data) => {
-    buffers.push(data);
-  });
+  if (onDocument) {
+    onDocument(doc);
+  } else {
+    doc.on('data', (data) => {
+      buffers.push(data);
+    });
+  }
   const outputStream = options.outputPath ? fs.createWriteStream(options.outputPath) : null;
   if (outputStream) {
     doc.pipe(outputStream);
@@ -215,6 +219,11 @@ async function makePdf(json, options = {}) {
   await renderNode(json, { doc, layout, options, runtime });
   if (pageSize.autoHeight) fitLastPageToContent(doc, layout);
   if (doc._emoji) doc._emoji.finalize();
+  if (onDocument) {
+    doc.end();
+    return;
+  }
+
   const docDone = new Promise((resolve, reject) => {
     doc.on('end', resolve);
     doc.on('error', reject);

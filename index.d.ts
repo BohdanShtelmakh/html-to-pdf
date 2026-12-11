@@ -43,7 +43,10 @@ export interface RenderOptions {
 }
 
 export function renderPdfFromHtml(html: string, options?: RenderOptions): Promise<Buffer>;
+/** Returns immediately; validation and rendering failures are emitted as stream errors. */
+export function renderPdfStreamFromHtml(html: string, options?: RenderOptions): import('node:stream').Readable;
 declare const _default: {
   renderPdfFromHtml: typeof renderPdfFromHtml;
+  renderPdfStreamFromHtml: typeof renderPdfStreamFromHtml;
 };
 export default _default;

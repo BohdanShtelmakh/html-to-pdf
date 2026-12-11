@@ -215,6 +215,32 @@ Options:
   - `fonts.Helvetica = "/path/to/Helvetica-Regular.ttf"` (uses the same file for all variants)
   - `fonts.Helvetica = { regular, bold, italic, boldItalic }` (variant-specific files)
 
+### renderPdfStreamFromHtml(html, options)
+
+Returns a Node.js `Readable` immediately, using the same options and renderer as
+`renderPdfFromHtml`. Consume it with `pipeline()` to propagate stream errors:
+
+```js
+const { createWriteStream } = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+const { renderPdfStreamFromHtml } = require('html-pdf-lite');
+
+await pipeline(
+  renderPdfStreamFromHtml('<h1>Invoice</h1>'),
+  createWriteStream('invoice.pdf')
+);
+```
+
+Validation, parsing and rendering failures are emitted as stream errors, not
+Promise rejections from this function. An HTTP response may already have started
+when a failure occurs; a failed render can leave a partial file or response.
+
+PDFKit is connected to the output before rendering begins, without collecting a
+final PDF Buffer. Parsing still builds the complete HTML tree; synchronous layout
+can delay output delivery, and auto-height pages and fragmented blocks retain
+required page data. Slow readers can still cause PDFKit to buffer output: this is
+not constant-memory rendering or a guarantee of lower peak RSS.
+
 ## Security
 
 Do not run untrusted HTML. If you enable `allowScripts`, embedded scripts execute in your process. Always review or sanitize HTML before rendering.

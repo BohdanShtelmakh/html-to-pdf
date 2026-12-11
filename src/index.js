@@ -1,5 +1,6 @@
 const { parseHtmlToObject } = require('./read-html');
 const { makePdf } = require('./obj-pdf');
+const { PassThrough } = require('stream');
 
 /**
  * Render a PDF buffer from an HTML string.
@@ -29,7 +30,7 @@ const { makePdf } = require('./obj-pdf');
  */
 const MAX_HTML_LENGTH = 50_000_000; // 50 MB
 
-async function renderPdfFromHtml(html, options = {}) {
+async function preparePdfTree(html, options = {}) {
   if (typeof html !== 'string') {
     throw new TypeError('renderPdfFromHtml: html must be a string, got ' + typeof html);
   }
@@ -44,8 +45,11 @@ async function renderPdfFromHtml(html, options = {}) {
     externalCssTimeoutMs: options.externalCssTimeoutMs,
     allowScripts: options.allowScripts,
   });
+  return tree;
+}
 
-  const pdfBuffer = await makePdf(tree, {
+function pdfOptions(options) {
+  return {
     fonts: options.fonts,
     ignoreInvalidImages: options.ignoreInvalidImages,
     imgLoadTimeoutMs: options.imgLoadTimeoutMs,
@@ -61,8 +65,33 @@ async function renderPdfFromHtml(html, options = {}) {
     autoResolveEmojiFont: options.autoResolveEmojiFont,
     autoDownloadEmojiFont: options.autoDownloadEmojiFont,
     emojiFontCacheDir: options.emojiFontCacheDir,
-  });
+  };
+}
+
+async function renderPdfFromHtml(html, options = {}) {
+  const tree = await preparePdfTree(html, options);
+  const pdfBuffer = await makePdf(tree, pdfOptions(options));
   return pdfBuffer;
 }
 
-module.exports = { renderPdfFromHtml };
+function renderPdfStreamFromHtml(html, options = {}) {
+  const stream = new PassThrough();
+  let document;
+  stream.once('close', () => document?.destroy());
+  preparePdfTree(html, options)
+    .then((tree) => {
+      if (stream.destroyed) return;
+      return makePdf(tree, pdfOptions(options), (doc) => {
+        document = doc;
+        doc.on('error', (error) => stream.destroy(error));
+        doc.pipe(stream);
+      });
+    })
+    .catch((error) => {
+      document?.destroy();
+      stream.destroy(error);
+    });
+  return stream;
+}
+
+module.exports = { renderPdfFromHtml, renderPdfStreamFromHtml };
